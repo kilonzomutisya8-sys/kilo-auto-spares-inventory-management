@@ -1,6 +1,6 @@
 {
-  "name": "Kilo Auto Spares Inventory Management",
-  "short_name": "Kilo Auto Spares",
+  "name": "Kilo Inventory Management",
+  "short_name": "Kilo Inventory",
   "description": "Inventory, sales, estimates and accounts for Kilo Auto Spares Ltd.",
   "id": "./",
   "start_url": "./",

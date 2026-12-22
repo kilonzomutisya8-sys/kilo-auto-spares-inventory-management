@@ -7,7 +7,7 @@ Inventory and accounts app for Kilo Auto Spares Ltd. It runs in any web browser,
 - **Inventory:** Purchase Orders, Receive Inventory, and Items & Services (the stock register, with search by part number, vendor and brand).
 - **Purchase orders:** can be saved as a PDF, printed, or sent (on a phone, Send opens WhatsApp, email and other apps).
 - **Sales:** sell and see daily sales, sell on credit, and estimates.
-- **Estimates:** for customers who take parts and pay later. An estimate records the customer's name, mobile number, the parts and the prices. It does **not** change stock or the accounts.
+- **Estimates:** for customers who take parts and pay later. An estimate records the customer's name, mobile number, the parts and the prices. The parts leave stock when it is saved, and the sale and profit count when it is marked paid.
 - **Company and staff:** expenses, employees, and a calendar of everything recorded.
 
 ## Files
@@ -19,7 +19,7 @@ Upload all of these together, in the same place (not inside a folder):
 | `index.html` | The app |
 | `manifest.webmanifest` | The app's name and icon, so it can be installed |
 | `sw.js` | Lets it install, and open when the internet is down |
-| `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | The gear icon |
+| `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | The Kilo logo |
 | `apple-touch-icon.png` | The icon on iPhones and iPads |
 | `favicon.ico` | The small icon in the browser tab |
 | `README.md` | These instructions |
@@ -54,10 +54,10 @@ Open the repository, click **Add file → Upload files**, drag in the new `index
 The icon only works from the GitHub Pages link, not from a file opened on your computer.
 
 1. Open the GitHub Pages link in **Chrome** or **Microsoft Edge**.
-2. On the home page, click **Install** in the yellow-edged bar at the top. If the bar isn't there, use the install icon at the right end of the address bar, or the browser menu (⋮ or …) → **Install Kilo Auto Spares Inventory Management**.
+2. On the home page, click **Install** in the yellow-edged bar at the top. If the bar isn't there, use the install icon at the right end of the address bar, or the browser menu (⋮ or …) → **Install Kilo Inventory Management**.
 3. Click **Install** again to confirm.
 
-A gear icon called **Kilo Auto Spares Inventory Management** is added to your desktop and Start menu. Double-click it to open the app in its own window. When you upload a new `index.html` to GitHub, the installed app picks it up the next time it opens with internet.
+An icon with the Kilo logo called **Kilo Inventory Management** is added to your desktop and Start menu. Double-click it to open the app in its own window. When you upload a new `index.html` to GitHub, the installed app picks it up the next time it opens with internet.
 
 On a phone: open the link in Chrome (Android) and choose **Add to Home screen** or **Install app**. On an iPhone, open it in Safari and tap **Share → Add to Home Screen**.
 
