@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tap to open the order</title>
+<meta name="application-name" content="kilo-order-page">
+<meta property="og:title" content="Tap to open the order">
+<meta property="og:description" content="Purchase order from Kilo Auto Spares Ltd (PDF)">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://kilonzomutisya8-sys.github.io/kilo-auto-spares-inventory-management/icon-512.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:site_name" content="Kilo Auto Spares Ltd">
+<link rel="icon" href="favicon.ico">
+<style>body{font:17px/1.5 system-ui,sans-serif;text-align:center;padding:12vh 20px;background:#eceef0;color:#1f2327}img{width:96px;height:96px}a{display:inline-block;margin-top:14px;padding:14px 22px;border-radius:10px;background:#b3121b;color:#fff;text-decoration:none;font-weight:600}a[hidden]{display:none}</style>
+</head>
+<body>
+<img src="icon-192.png" alt="">
+<h1>Kilo Auto Spares Ltd</h1>
+<p id="t">Opening the purchase order…</p>
+<p><a id="a" hidden>Open the purchase order</a></p>
+<script>
+// Short address for order links (…/o?number-code). Opens one purchase order PDF. It has no access to the app or its records.
+const code=location.search.slice(1).split("&")[0];
+if(/^[A-Za-z0-9]+-[a-z0-9]{8,40}$/.test(code)){const u="https://gkllqrmjtisruabtubst.supabase.co/storage/v1/object/public/orders/PO-"+code+".pdf",a=document.getElementById("a");a.href=u;a.hidden=false;document.getElementById("t").textContent="If it doesn’t open by itself, tap the button.";location.replace(u)}
+else document.getElementById("t").textContent="This link is not complete. Please ask Kilo Auto Spares to send it again.";
+</script>
+</body>
+</html>
