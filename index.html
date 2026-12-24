@@ -517,7 +517,7 @@ for(const e of [...entries].sort((a,b)=>(b.date||"").localeCompare(a.date||"")))
 const off=voided(e.id),what=e.items?e.items.map(i=>i.qty+" × "+i.part+" "+(i.name||"")).join(", "):e.part?-e.qty+" × "+e.part:e.memo||"",
 paid=wait?"Money yet to come in":e.pay||(e.lines.some(l=>l.code==="1100"&&l.dr)?"Credit":e.lines.some(l=>l.code==="1020"&&l.dr)?"M-Pesa":e.lines.some(l=>l.code==="1010"&&l.dr)?"Bank":"Cash");
 if(!off){total+=amt;sum[paid]=(sum[paid]||0)+amt}
-rows.push(`<tr><td>${esc(e.date)}${e.bought&&e.bought!==e.date?`<br><small class="m"> (bought ${esc(e.bought)})</small>`:""}</td><td>${esc(what)}</td><td>${esc(e.party||"Walk-in customer")}</td><td>${esc(paid)}</td><td class="n">${off?"Cancelled":fmt(amt)}</td><td>${wait?"":`<button class="delsale" data-delsale="${esc(e.id)}">Delete</button>`}</td></tr>`)}
+rows.push(`<tr><td>${esc(e.date)}${e.bought&&e.bought!==e.date?`<br><small class="m"> (bought ${esc(e.bought)})</small>`:""}</td><td>${esc(what)}</td><td>${esc(e.party||"Walk-in customer")}</td><td>${esc(paid)}</td><td class="n">${off?"Cancelled":fmt(amt)}</td><td>${off||!saleReceipt(e.id)?"":`<button class="rcb delsale" data-rc="${esc(e.id)}">Print receipt</button> `}${wait?"":`<button class="delsale" data-delsale="${esc(e.id)}">Delete</button>`}</td></tr>`)}
 return `<p class="total">Total KES ${fmt(total)}</p><p class="m">${Object.entries(sum).map(([k,v])=>esc(k)+": "+fmt(v)).join(", ")||"No sales recorded."}</p>${rows.length?`<div class="wrap"><table><tr><th>Date</th><th>Sold</th><th>Customer</th><th>Paid by</th><th class="n">KES</th><th></th></tr>${rows.join("")}</table></div>`:""}`}
 const plain=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,""),exact=(p,q)=>+[p.code,p.code.split(" ")[0],p.name].some(t=>plain(t)===plain(q));
 // Enter adds the part when only one matches what was typed in full
@@ -548,7 +548,7 @@ if(t.id!=="done")return;
 const items=[];for(const r of cart){const s=stock(r.part),q=+r.qty;if(!Number.isInteger(q)||q<1||!(+r.price>0))return say("Enter a whole quantity and a price for each part.");const want=cart.reduce((n,x)=>x.part===r.part?n+ +x.qty:n,0),free=s.qty-onCredit(r.part);if(want>free)return say(shortOf(r.part,free));items.push({part:r.part,name:r.name,qty:q,price:Math.round(r.price*100),cost:Math.round(s.value*q/s.qty)})}
 const amount=cartTotal(),cost=items.reduce((n,x)=>n+x.cost,0),L=(code,dr,cr)=>({code,dr,cr}),id="s"+Date.now(),acct={Cash:"1050",Cheque:"1050","M-Pesa":"1020",Bank:"1010"}[way];
 t.disabled=true;if(!await save("entries",id,{id,doc:"Create Sales Receipts",party:(views.buyer||"").trim()||"Walk-in customer",date:today(),no:String(1+Math.max(3000,...sales().map(e=>+e.no||0))),pay:way,direct:acct!=="1050",items,amount,tax:0,lines:[L(acct,amount,0),L("4000",0,amount),L("5000",cost,0),L("1200",0,cost)]}))return t.disabled=false;
-cart=[];views.buyer="";day=today();span="d";render();say("Sale saved.")});
+cart=[];views.buyer="";day=today();span="d";render();say("Sale saved.");sold(id)});
 // Password on profit figures (screen lock only). Change the password here.
 const PROFIT_PASSWORD="123";
 {const c=document.createElement("style");c.textContent=`[data-unlock]{cursor:pointer}.figbtn{flex:none;margin-left:auto;position:relative;z-index:1;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:10px;border:1px solid #ffffff55;background:#1f2327;color:#fff}.figbtn svg{width:22px;height:22px}.figbtn[aria-pressed=true]{background:#f5b301;border-color:#f5b301;color:#1f2327}@media(max-width:560px){.brand:has(.figbtn){gap:12px}.brand:has(.figbtn) b{font-size:1.3rem}}`;document.head.append(c);
@@ -652,7 +652,7 @@ data={...base,...(phone?{phone}:{}),held:true,items,lines:[L("1250",cost,0),L("1
 if(k==="Estimates")data={...data,phone,memo:"Estimate for "+who,rows:items.map(i=>({part:i.part,name:i.name,qty:i.qty,price:i.sp}))}}
 else if(k==="Purchase Orders"){const twin=openOrders().find(o=>o.party.trim().toLowerCase()===who.toLowerCase()&&(o.rows||[]).length===d.cart.length&&d.cart.every(x=>o.rows.some(y=>y.part===x.part&&+y.qty===+x.qty)));if(twin)return say("Not saved. This same order is already in Orders not yet received"+(twin.no?" (No. "+twin.no+")":"")+".");const phone=(d.phone||"").trim();if(phone&&!waNumber(phone))return say("Check the supplier’s number, e.g. 0712 345 678.");data={...base,...(phone?{phone}:{}),no:String(1+Math.max(1000,...entries.filter(e=>e.doc===k).map(e=>+e.no||0))),rows:d.cart.map(r=>({part:r.part,desc:r.name,qty:+r.qty,rate:+r.price})),lines:[]}}
 else data={...base,...(orderFor(d)?{from:orderFor(d).id}:{}),...(k==="Receive Inventory"?{at:Date.now()}:{}),pay:d.pay,items:d.cart.map(r=>({part:r.part,name:r.name,qty:-r.qty,cost:-Math.round(r.qty*r.price*100)})),lines:[L("1200",amount,0),L(ACCT[d.pay],0,amount)]};
-const newId=k==="Receive Inventory"&&data.from&&!entries.some(e=>e.id==="g-"+data.from)?"g-"+data.from:"m"+Date.now();t.disabled=true;if(!await save("entries",newId,data))return t.disabled=false;draft[k]={cart:[],who:"",pay:d.pay};if(k==="Purchase Orders"){poShow="";justOrdered=newId}render();if(k==="Purchase Orders"){const row=$(`.duo [data-poshow="${newId}"]`)?.closest("tr");if(row){row.classList.add("fresh");row.scrollIntoView({block:"nearest"})}}say(k==="Purchase Orders"?"Saved. It is now in Orders not yet received.":k==="Receive Inventory"?"Added to your stock."+(data.from?" The order is closed.":""):k==="Create Invoices"?"Saved.":"Saved.")})
+const newId=k==="Receive Inventory"&&data.from&&!entries.some(e=>e.id==="g-"+data.from)?"g-"+data.from:"m"+Date.now();t.disabled=true;if(!await save("entries",newId,data))return t.disabled=false;draft[k]={cart:[],who:"",pay:d.pay};if(k==="Purchase Orders"){poShow="";justOrdered=newId}render();if(k==="Purchase Orders"){const row=$(`.duo [data-poshow="${newId}"]`)?.closest("tr");if(row){row.classList.add("fresh");row.scrollIntoView({block:"nearest"})}}say(k==="Purchase Orders"?"Saved. It is now in Orders not yet received.":k==="Receive Inventory"?"Added to your stock."+(data.from?" The order is closed.":""):k==="Create Invoices"?"Saved.":"Saved.");if(k==="Create Invoices"||k==="Estimates")sold(newId)})
 // A paid estimate becomes a sale: stock goes down once and profit counts. It is not a purchase.
 const flip=items=>items.map(({sp,...i})=>({...i,qty:-i.qty,cost:-i.cost}));
 // Turn paid goods into a sale dated today: the parts leave stock now, sales and profit go up
@@ -870,8 +870,9 @@ const money=v=>v==null?"":fmt(v),find=id=>entries.find(e=>e.id===id);
 function show(title,head,rows,extra=""){box.innerHTML=`<h2>${esc(title)}</h2>${extra}<div class="wrap"><table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</table></div><p><button class="go" data-dpdf="${esc(title)}">Download PDF</button> <button data-dclose>Close</button></p>`;box.showModal()}
 function record(e){const list=e.items||e.rows||[];const rows=list.map(r=>{const q=Math.abs(r.qty),c=r.rate!=null?Math.round(r.rate*100):r.price??r.sp??(r.cost!=null&&q?Math.round(Math.abs(r.cost)/q):null);return[r.part,r.name||r.desc||parts.find(p=>p.code===r.part)?.name||"",q,...(e.doc==="Purchase Orders"||e.doc==="Receive Inventory"?[orNA(c),orNA(c*q)]:[money(c),money(c==null?null:c*q)])]});
 const info=`<p>${[e.party,e.date,e.no?"No. "+e.no:"",e.phone].filter(Boolean).map(esc).join("<br>")}<br><b>Total KES ${e.doc==="Purchase Orders"||e.doc==="Receive Inventory"?orNA(e.amount):money(e.amount)}</b></p>`;
-const title=(e.doc||"Record")+(e.party?" - "+e.party:""),arrived=e.doc==="Purchase Orders"&&entries.find(x=>x.from===e.id&&!voided(x.id)),waits=e.doc==="Purchase Orders"&&!arrived&&!e.closed&&!voided(e.id);
-const numbered=e.doc==="Purchase Orders",body=rows.length?rows:[["",e.memo||"No items recorded","","",money(e.amount)]];show(title,[...(numbered?["No."]:[]),"Part no.","Description","Qty","Price","Amount"],numbered?body.map((x,n)=>[rows.length?n+1:"",...x]):body,info+(numbered?`<p><b>${arrived?"Received "+esc(arrived.date):waits?"Not yet received":"Closed"}</b></p>`:""));if((numbered||["Receive Inventory","Enter Bills","Create Invoices","Estimates"].includes(e.doc))&&!voided(e.id))box.querySelector("[data-dclose]").parentElement.insertAdjacentHTML("beforebegin",`<p class="redate"><label>Date <input type="date" id="newdate" min="2000-01-01" max="${today()}" value="${esc(e.date)}"></label> <button data-redate="${esc(e.id)}">Change date</button></p>`);
+const credit=e.doc==="Create Invoices"||e.doc==="Estimates",sr=saleReceipt(e.id),title=(credit?"Credit sale":e.doc==="Create Sales Receipts"?"Sale":e.doc==="Purchase Orders"?"Purchase order":e.doc==="Receive Inventory"?"Stock received":e.doc||"Record")+(e.party?" - "+e.party:""),arrived=e.doc==="Purchase Orders"&&entries.find(x=>x.from===e.id&&!voided(x.id)),waits=e.doc==="Purchase Orders"&&!arrived&&!e.closed&&!voided(e.id);
+const numbered=e.doc==="Purchase Orders",body=rows.length?rows:[["",e.memo||"No items recorded","","",money(e.amount)]];show(title,[...(numbered?["No."]:[]),"Part no.","Description","Qty","Price","Amount"],numbered?body.map((x,n)=>[rows.length?n+1:"",...x]):body,info+(numbered?`<p><b>${arrived?"Received "+esc(arrived.date):waits?"Not yet received":"Closed"}</b></p>`:sr?`<p>${sr.lines.map(l=>esc(l.replace("|",": "))+"<br>").join("")}<b>${esc(sr.strong.replace("|",": "))}</b></p>`:""));if((numbered||["Receive Inventory","Enter Bills","Create Invoices","Estimates"].includes(e.doc))&&!voided(e.id))box.querySelector("[data-dclose]").parentElement.insertAdjacentHTML("beforebegin",`<p class="redate"><label>Date <input type="date" id="newdate" min="2000-01-01" max="${today()}" value="${esc(e.date)}"></label> <button data-redate="${esc(e.id)}">Change date</button></p>`);
+if(saleReceipt(e.id))box.querySelector("[data-dclose]").insertAdjacentHTML("beforebegin",`<button class="go" data-rc="${esc(e.id)}">Print receipt</button> `);
 if((numbered||e.doc==="Receive Inventory"||e.doc==="Enter Bills")&&!voided(e.id))box.querySelector("[data-dclose]").insertAdjacentHTML("beforebegin",(waits?`<button class="go" data-recv="${esc(e.id)}">✓ Received</button> `:"")+(numbered?`<button class="wa" data-wapo="${esc(e.id)}">Send</button> <button data-send="${esc(e.id)}">Print</button> `:"")+(e.party?`<button data-vopen="${esc(e.party)}">All from ${esc(e.party)}</button> `:""))}
 const received=()=>entries.filter(e=>e.doc==="Receive Inventory"||e.doc==="Enter Bills").sort((a,b)=>b.date.localeCompare(a.date)).slice(0,15);
 function decorate(){const v=$("#view"),mode=$("[data-mode]")?.dataset.mode;
@@ -1593,7 +1594,8 @@ $("addRow").addEventListener("click", () => addItem());
   }
   $("portBox").addEventListener("click", async e => {
     const k = e.target.dataset.port; if(!k) return;
-    if(k === "yes"){ try{ localStorage.setItem("kilo-printer-port", usePort); }catch(_e){} tryAt = 0; usePort = ""; portBox(""); $("bridgeStatus").style.color = "#1e6b3a"; $("bridgeStatus").textContent = "✓ Printed. This laptop will use this printer."; return markPrinted(); }
+    if(k === "open"){ parent.kiloOpen(); portBox(""); $("escposBtn").disabled = true; $("bridgeStatus").style.color = "var(--muted)"; $("bridgeStatus").textContent = "Opening the receipt program… If Chrome asks, tick Always allow, then Open."; const ok = await waitProgram(); $("escposBtn").disabled = false; if(ok) return printEscPos(true); $("bridgeStatus").style.color = "#a03a30"; $("bridgeStatus").textContent = NOTOPEN; return; }
+    if(k === "yes"){ try{ localStorage.setItem("kilo-printer-port", usePort); }catch(_e){} tryAt = 0; usePort = ""; portBox(""); parent.printsHere(true); $("bridgeStatus").style.color = "#1e6b3a"; $("bridgeStatus").textContent = "✓ Printed. This laptop will use this printer."; return markPrinted(); }
     if(k === "find") tryAt = 0;
     findPrinter();
   });
@@ -1605,7 +1607,7 @@ $("addRow").addEventListener("click", () => addItem());
   // Opening the receipt program (needs Kilo Printer Setup once on the laptop). Chrome only allows it right after a click,
   // so Kilo keeps checking whether the program is open and starts it in the same moment Print is pressed
   let up = null;
-  const light = () => { const e = $("progState"); if(phone){ e.hidden = true; return; } e.innerHTML = up ? '<b style="color:#1e6b3a">●</b> Printer program is open' : up === false ? '<b style="color:#a03a30">●</b> Printer program is closed. It opens when you press Print. <button class="mini" id="wakeBtn">Open it now</button>' : ""; };
+  const light = () => { const e = $("progState"); if(phone){ e.hidden = true; return; } e.innerHTML = up ? '<b style="color:#1e6b3a">●</b> Printer program is open' : up === false ? '<b style="color:#a03a30">●</b> ' + (parent.printsHere() ? 'Printer program is closed. It opens when you press Print.' : 'No printer program open here. It prints on the laptop that has the printer.') + ' <button class="mini" id="wakeBtn">Open it now</button>' : ""; };
   const look = async () => { const was = up; up = await isUp(); if(up !== was) light(); return up; };
   const inView = () => !document.hidden && window.frameElement && !window.frameElement.parentElement.hidden;
   let looking2 = false; const watch = async () => { if(phone || looking2 || !inView()) return; looking2 = true; try{ await look(); }finally{ looking2 = false; } };
@@ -1614,11 +1616,24 @@ $("addRow").addEventListener("click", () => addItem());
     for(const end = Date.now() + 45000; Date.now() < end;){ await new Promise(k => setTimeout(k, 300)); if(await look()) return true; }
     return false;
   }
-  const NOTOPEN = "The receipt program did not open. Run Kilo Printer Setup once on this laptop, or open the program yourself, then press Print again.";
+  const NOTOPEN = "The receipt program did not open. Run Kilo Printer Setup 2 once on this laptop, or open the program yourself, then press Print again.";
   document.addEventListener("click", e => { if(e.target.id === "wakeBtn") parent.kiloOpen(); });
-  function goPrint(){
+  // The laptop that has the printer prints it, when this one does not
+  async function far(){
+    const btn = $("escposBtn"), s = $("bridgeStatus"); btn.disabled = true; portBox(""); s.style.color = "var(--muted)"; s.textContent = "Sending to the laptop that has the printer…";
+    try{
+      const a = await parent.remotePrint("kra", buildEscPosPayload().receipt);
+      if(a.ok){ s.style.color = "#1e6b3a"; s.textContent = "✓ Printed on the other laptop."; await markPrinted(); return a; }
+      s.style.color = "#a03a30"; s.textContent = a.none ? parent.NOHOST(a.closed) : a.slow ? "The printer did not answer. Check if the receipt came out before you print again." : `Did not print: ${a.error}.`;
+      return a;
+    }finally{ btn.disabled = false; }
+  }
+  async function goPrint(){
     const btn = $("escposBtn"); if(btn.disabled) return;
-    if(up !== false || phone) return printEscPos();
+    if(up === null && !phone) await look();
+    if(phone) return far();
+    if(up) return printEscPos();
+    if(!parent.printsHere()){ const a = await far(); if(a.none && !a.closed) portBox('<button class="mini" data-port="open">Open the printer program on this laptop</button>'); return; }
     parent.kiloOpen();
     btn.disabled = true; portBox(""); $("bridgeStatus").style.color = "var(--muted)";
     $("bridgeStatus").textContent = "Opening the receipt program… If Chrome asks, tick Always allow, then Open.";
@@ -1628,7 +1643,7 @@ $("addRow").addEventListener("click", () => addItem());
   async function printEscPos(woke){
     const btn = $("escposBtn");
     if(btn.disabled) return;
-    let again = false;
+    let again = false, toFar = false;
     usePort = ""; tryAt = 0; portBox("");
     const bridgeStatus = $("bridgeStatus");
     btn.disabled = true;
@@ -1647,6 +1662,7 @@ $("addRow").addEventListener("click", () => addItem());
       if(!response.ok || !result.ok) throw new Error(result.error || `Bridge returned HTTP ${response.status}`);
       bridgeStatus.style.color = "#1e6b3a";
       bridgeStatus.textContent = "✓ Printed.";
+      parent.printsHere(true);
       await markPrinted();
     }catch(err){
       if(err instanceof TypeError && woke !== true){
@@ -1668,12 +1684,14 @@ $("addRow").addEventListener("click", () => addItem());
         : /no Windows printer found/i.test(err.message)
         ? "The receipt printer is on a different port on this laptop."
         : `Did not print: ${err.message}`;
+      if(/no Windows printer found/i.test(err.message) && !parent.printsHere()) toFar = true;
       if(/no Windows printer found/i.test(err.message)) portBox('<button class="mini yes" data-port="find">Find my printer</button>');
 
     }finally{
       clearTimeout(timeout);
       btn.disabled = false;
       if(again) printEscPos(true);
+      if(toFar){ const a = await far(); if(a.none){ $("bridgeStatus").textContent = "The receipt printer was not found on this laptop, and no other laptop with the printer is online."; portBox('<button class="mini yes" data-port="find">Find my printer</button>'); } }
     }
   }
 
@@ -1973,10 +1991,71 @@ const box=document.createElement("div");box.id="rcpt";box.hidden=true;$("#view")
 const load=()=>{const f=document.createElement("iframe");f.title="Receipt printer";f.srcdoc=$("#rcptpage").textContent.replaceAll("<\\/script","</"+"script");f.onload=()=>{const d=f.contentDocument.querySelector(".layout");const pr=document.createElement("div");pr.className="panel";document.body.append(pr);const g=getComputedStyle(pr).backgroundImage;pr.remove();const st=f.contentDocument.createElement("style");st.textContent=".card{background:"+g+" right bottom/600px no-repeat #fff}";f.contentDocument.head.append(st);new ResizeObserver(()=>{f.style.height=Math.ceil(d.getBoundingClientRect().height)+12+"px"}).observe(d)};box.append(f)};
 window.kiloOpen=()=>openApp("kiloreceipt:open");
 const KRA="https://etims.kra.go.ke/";
-views["Receipt printer"]=()=>`<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><h2>Receipt printer</h2><button id="kra">Open eTIMS KRA</button></div>`;
+views["Receipt printer"]=()=>`<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><h2>Receipt printer</h2><button id="kra">Open eTIMS KRA</button><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="hasprinter" ${printsHere()?"checked":""} style="width:20px;height:20px"> This laptop has the receipt printer</label></div>`;
 document.addEventListener("click",ev=>{if(ev.target.closest("#kra"))openTab(KRA,"etimskra")});
 const before=render;render=function(){before();const on=authed&&tab==="Receipt printer";if(on&&!box.firstChild)load();box.hidden=!on};
 if(authed)render()})();
+</script>
+<script>
+// Printing: on this laptop when it has the printer, otherwise over the internet on the laptop that has it
+{const AT={kra:"http://127.0.0.1:9102",sale:"http://127.0.0.1:9103"},onPhone2=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent),ME=Math.random().toString(36).slice(2),keep=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}},nap=ms=>new Promise(k=>setTimeout(k,ms));
+globalThis.printsHere=v=>{if(v!==undefined)keep("kilo-print-here",v?"1":"0");if(v)joinPrint();return keep("kilo-print-here")==="1"};
+const alive=async kind=>{const c=new AbortController,t=setTimeout(()=>c.abort(),3000);try{await fetch(AT[kind]+"/",{mode:"no-cors",cache:"no-store",signal:c.signal});return true}catch(e){return false}finally{clearTimeout(t)}};
+async function post(kind,data,port){const c=new AbortController,t=setTimeout(()=>c.abort(),12000);try{const q=await fetch(AT[kind]+(kind==="kra"?"/print":"/sale"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({printer_port:port||keep("kilo-printer-port")||"USB001",[kind==="kra"?"receipt":"sale"]:data}),signal:c.signal}),r=await q.json();return r.ok?{ok:true,printer:r.printer}:{error:String(r.error||"The printer refused it")}}catch(e){return e.name==="AbortError"?{slow:true}:{off:true}}finally{clearTimeout(t)}}
+let line=null,joined=false;const ask={},done=new Set;
+function joinPrint(){if(line||typeof sb==="undefined"||!sb?.channel)return;line=sb.channel("kilo-print",{config:{broadcast:{self:false}}}).on("broadcast",{event:"p"},x=>x.payload&&heard(x.payload));line.subscribe(s=>joined=s==="SUBSCRIBED")}
+const tellAll=p=>line.send({type:"broadcast",event:"p",payload:p});
+async function heard(p){if(ask[p.q])return ask[p.q](p);if(!AT[p.kind]||!printsHere())return;
+if(p.t==="who")return tellAll({t:await alive(p.kind)?"here":"closed",q:p.q,host:ME});
+if(p.t==="job"&&p.host===ME&&!done.has(p.q)){done.add(p.q);const r=await post(p.kind,p.data);tellAll({t:"done",q:p.q,...r});if(r.ok)say("Printed a receipt from another laptop.")}}
+// Finds the laptop with the printer, sends it this one receipt and waits for its answer
+globalThis.remotePrint=async(kind,data)=>{joinPrint();if(!line)return{none:true};for(let i=0;i<50&&!joined;i++)await nap(100);if(!joined)return{none:true};
+const q=Math.random().toString(36).slice(2)+Date.now().toString(36);let closed=false;
+const host=await new Promise(ok=>{const t=setTimeout(()=>ok(null),4500);ask[q]=p=>{if(p.t==="here"){clearTimeout(t);ok(p.host)}else if(p.t==="closed")closed=true};tellAll({t:"who",q,kind})});
+if(!host){delete ask[q];return{none:true,closed}}
+const r=await new Promise(ok=>{const t=setTimeout(()=>ok({slow:true}),20000);ask[q]=p=>{if(p.t==="done"){clearTimeout(t);ok(p)}};tellAll({t:"job",q,kind,host,data})});delete ask[q];return r};
+globalThis.NOHOST=closed=>closed?"The laptop with the printer is on, but its printer program is closed. Open it there, then print again.":"No laptop with the printer is online. Turn it on and leave Kilo open on it, then print again.";
+const wait=setInterval(()=>{if(typeof sb!=="undefined"&&sb?.channel){clearInterval(wait);if(printsHere())joinPrint()}},1000);
+
+// What the sales receipt says, for a sale paid at once and for one on credit
+const code=id=>{const n=+(/\d{13}/.exec(id)||[0])[0];return n?n.toString(36).toUpperCase().slice(-7):id.slice(-7).toUpperCase()},nice=d=>{const x=new Date(d+"T12:00");return isNaN(x)?String(d||""):x.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})};
+globalThis.saleReceipt=id=>{const e=entries.find(e=>e.id===id);if(!e||voided(id)||!(e.amount>0))return null;const base=entries.find(x=>"sale-"+x.id===id);if(base)return saleReceipt(base.id);
+const credit=e.doc==="Create Invoices"||e.doc==="Estimates";if(!credit&&e.doc!=="Create Sales Receipts")return null;
+const items=(e.items||e.rows||[]).map(i=>({name:(i.part+" "+(i.name||parts.find(p=>p.code===i.part)?.name||"")).trim(),qty:Math.abs(i.qty),price:(i.sp??i.price??0)/100}));if(!items.length)return null;
+const r={title:"SALES RECEIPT",no:e.no||code(e.id),date:nice(e.date),customer:e.party||"Walk-in customer",phone:e.phone||"",items,total:e.amount/100,lines:[],strong:"",pay:false};
+if(!credit){r.lines=["Paid by|"+(e.pay||"Cash")];r.strong="PAID|KES "+fmt(e.amount);return r}
+const sale=entries.find(x=>x.id==="sale-"+e.id&&!voided(x.id)),paid=e.doc==="Estimates"?(e.paid||sale?e.amount:0):Math.min(e.amount,pays().filter(p=>!voided(p.id)).reduce((n,p)=>n+(p.applied?p.applied[e.id]||0:p.from===e.id?p.amount:0),0)),due=sale?0:e.amount-paid;
+if(due<=0){r.lines=["Taken on credit|"+nice(e.date),...(sale?["Paid on|"+nice(sale.date),"Paid by|"+(sale.pay||"Cash")]:[])];r.strong="PAID|KES "+fmt(e.amount)}
+else{r.title="CREDIT SALE";r.pay=true;if(paid>0)r.lines=["Paid so far|KES "+fmt(paid)];r.strong="BALANCE TO PAY|KES "+fmt(due)}return r};
+
+const css=document.createElement("style");css.textContent=`#rcbox{border:0;border-top:6px solid #f5b301;border-radius:12px;padding:16px;width:min(400px,94vw);max-height:92vh;overflow:auto;color:var(--ink)}#rcbox::backdrop{background:#0008}#rcbox .do{display:flex;gap:8px;margin-top:12px}#rcbox .do button{min-height:46px;padding:10px 18px;font-size:16px;font-weight:600}#rcbox .do .go{flex:1}#rcmsg{margin:4px 0 0;font-size:16px}#rcmsg.bad{color:#b3121b}#rcmsg.good{color:#18794e;font-weight:600}#rcfind{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#rcfind:empty{display:none}@media(prefers-color-scheme:dark){#rcmsg.bad{color:#ff8a8f}#rcmsg.good{color:#6fd3a4}}.rcb{white-space:nowrap}`;document.head.append(css);
+const box=document.createElement("dialog");box.id="rcbox";box.setAttribute("aria-label","Receipt");document.body.append(box);let now=null,up=null,tryAt=0,tryPort="",busy=false;
+// Goes straight to the printer. A box opens only when something needs an answer
+const calm=t=>{const m=$("#msg");clearTimeout(msg.t);m.textContent=t;msg.t=setTimeout(()=>{if(m.textContent===t)m.textContent=""},t.startsWith("✓")?6000:60000)};
+function msg(t,k=""){if(k!=="bad"&&k!=="ask"){if(box.open)box.close();return calm(t)}clearTimeout(msg.t);$("#msg").textContent="";box.innerHTML=`<p id="rcmsg" class="${k}" role="alert">${esc(t)}</p><div id="rcfind"></div><div class="do"><button class="go" id="rcprint">Print again</button><button id="rcclose">Close</button></div>`;if(!box.open)box.showModal()}
+const find=h=>{const f=$("#rcfind");if(f){f.innerHTML=h||"";if(h?.includes('data-rcf="yes"'))$("#rcprint").hidden=true}};
+globalThis.printReceipt=id=>{const r=saleReceipt(id);if(!r||busy)return;now=r;tryAt=0;print()};
+const BAD=/no Windows printer found|shows no printers/i;
+const ended=(r,where)=>{if(r.ok){msg("✓ Printed"+where+".");return true}if(r.slow)msg("The printer did not answer. Check if the receipt came out before you print again.","bad");else if(r.error)msg("Did not print: "+r.error+".","bad");return!!(r.slow||r.error)};
+async function print(open){if(busy)return;busy=true;const r=now;if(open){up=false;kiloOpen()}else if(up===false&&printsHere()&&!onPhone2){kiloOpen();open=true}try{
+const wake=async()=>{msg("Opening the printer program… If Chrome asks, tick Always allow, then Open.");for(const end=Date.now()+30000;Date.now()<end;){await nap(400);if(up=await alive("sale"))return true}return false};
+const here=async()=>{msg("Printing…");const a=await post("sale",r);if(a.ok)printsHere(true);return a};
+msg("Printing…");if(up!==false&&!onPhone2)up=await alive("sale");
+if(!onPhone2&&(up||open||printsHere())){if(up===false){if(!open)kiloOpen();if(!await wake())return msg("The printer program did not open. Run Kilo Printer Setup 2 once on this laptop, then print again.","bad")}
+let a=await here();if(a.off){kiloOpen();if(!await wake())return msg("The printer program did not open. Run Kilo Printer Setup 2 once on this laptop, then print again.","bad");a=await here()}
+if(!BAD.test(a.error||""))return ended(a,"")}
+msg("Sending to the laptop that has the printer…");const far=await remotePrint("sale",r);if(!far.none)return ended(far," on the other laptop");
+if(!onPhone2&&up){msg("The receipt printer was not found on this laptop.","bad");return find('<button data-rcf="next">Find my printer</button>')}
+msg(NOHOST(far.closed),"bad");if(!onPhone2&&!far.closed)find('<button data-rcf="open">Open the printer program on this laptop</button>')}finally{busy=false}}
+const PORTS=["USB001","USB002","USB003","USB004","USB005","USB006","USB007","USB008","USB009","USB010","ESDPRT001","LPT1"];
+async function next(){if(busy)return;busy=true;msg("Looking for the receipt printer…");try{while(tryAt<PORTS.length){tryPort=PORTS[tryAt++];const a=await post("sale",now,tryPort);if(a.off||a.slow)return ended(a,"")||msg("The printer program closed. Print again.","bad");if(!a.ok)continue;msg("Sent to "+a.printer+". Did the receipt come out?","ask");return find('<button class="go" data-rcf="yes">Yes</button><button data-rcf="next">No, try the next one</button>')}
+tryAt=0;msg("No receipt printer found. Check its cable, its power, and that Windows shows it under Printers.","bad");find('<button data-rcf="next">Try again</button>')}finally{busy=false}}
+box.addEventListener("click",ev=>{const t=ev.target;if(t===box||t.closest("#rcclose"))return box.close();if(t.closest("#rcprint"))return print();const f=t.closest("[data-rcf]")?.dataset.rcf;if(f==="open")print(true);if(f==="next")next();if(f==="yes"){keep("kilo-printer-port",tryPort);printsHere(true);msg("✓ Printed. This laptop will use this printer.","good")}});
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-rc]");if(!b)return;b.closest("dialog")?.close();printReceipt(b.dataset.rc)});
+document.addEventListener("change",ev=>{if(ev.target.id==="hasprinter"){printsHere(ev.target.checked);say(ev.target.checked?"This laptop will print for the others. Leave Kilo open here.":"This laptop will send receipts to the one with the printer.")}});
+globalThis.autoReceipt??=true;globalThis.sold=id=>{if(!autoReceipt||!saleReceipt(id))return;const m=$("#msg");clearTimeout(msg.t);m.innerHTML=`Saved. <button data-rc="${esc(id)}">Print receipt</button>`;const b=m.firstElementChild;msg.t=setTimeout(()=>{if(b.isConnected)m.textContent=""},12000)}
+// So Print can open the program in the same click when it is closed
+setInterval(async()=>{if(!onPhone2&&!busy&&!document.hidden&&printsHere())up=await alive("sale")},5000)}
 </script>
 <script>
 // Vendors: a closed bar under the orders, with everything ever ordered or received from each, newest first
