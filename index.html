@@ -1442,6 +1442,7 @@ if(authed)render()})();
     <button class="nativeBtn" id="escposBtn">Print</button>
     <div class="bridgeStatus" id="bridgeStatus"></div>
     <div id="portBox"></div>
+    <div class="hint" id="progState" style="text-align:center"></div>
   </div>
 </div>
 
@@ -1601,12 +1602,27 @@ $("addRow").addEventListener("click", () => addItem());
   const isUp = async () => { const c = new AbortController(), t = setTimeout(() => c.abort(), 3000); try{ await fetch("http://127.0.0.1:9102/", {mode:"no-cors", cache:"no-store", signal:c.signal}); return true; }catch(e){ return false; }finally{ clearTimeout(t); } };
   const blocked = async () => { for(const name of ["loopback-network","local-network-access"]) try{ if((await navigator.permissions.query({name})).state === "denied") return true; }catch(e){} return false; };
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  // Opens the receipt program (needs Kilo Printer Setup once on the laptop) and waits for it
-  async function wakeProgram(){
-    if(phone || await blocked()) return false;
-    parent.kiloOpen();
-    for(const end = Date.now() + 25000; Date.now() < end;){ await new Promise(k => setTimeout(k, 400)); if(await isUp()) return true; }
+  // Opening the receipt program (needs Kilo Printer Setup once on the laptop). Chrome only allows it right after a click,
+  // so Kilo keeps checking whether the program is open and starts it in the same moment Print is pressed
+  let up = null;
+  const light = () => { const e = $("progState"); if(phone){ e.hidden = true; return; } e.innerHTML = up ? '<b style="color:#1e6b3a">●</b> Printer program is open' : up === false ? '<b style="color:#a03a30">●</b> Printer program is closed. It opens when you press Print. <button class="mini" id="wakeBtn">Open it now</button>' : ""; };
+  const look = async () => { const was = up; up = await isUp(); if(up !== was) light(); return up; };
+  const inView = () => !document.hidden && window.frameElement && !window.frameElement.parentElement.hidden;
+  let looking2 = false; const watch = async () => { if(phone || looking2 || !inView()) return; looking2 = true; try{ await look(); }finally{ looking2 = false; } };
+  setInterval(watch, 4000); addEventListener("focus", watch); setTimeout(watch, 0);
+  async function waitProgram(){
+    for(const end = Date.now() + 45000; Date.now() < end;){ await new Promise(k => setTimeout(k, 300)); if(await look()) return true; }
     return false;
+  }
+  const NOTOPEN = "The receipt program did not open. Run Kilo Printer Setup once on this laptop, or open the program yourself, then press Print again.";
+  document.addEventListener("click", e => { if(e.target.id === "wakeBtn") parent.kiloOpen(); });
+  function goPrint(){
+    const btn = $("escposBtn"); if(btn.disabled) return;
+    if(up !== false || phone) return printEscPos();
+    parent.kiloOpen();
+    btn.disabled = true; portBox(""); $("bridgeStatus").style.color = "var(--muted)";
+    $("bridgeStatus").textContent = "Opening the receipt program… If Chrome asks, tick Always allow, then Open.";
+    waitProgram().then(async ok => { btn.disabled = false; if(ok) return printEscPos(true); $("bridgeStatus").style.color = "#a03a30"; $("bridgeStatus").textContent = await blocked() ? "Chrome is blocking the printer. Click the small icon left of the web address, switch on the network permission for this site, then press Print again." : NOTOPEN; });
   }
 
   async function printEscPos(woke){
@@ -1637,16 +1653,18 @@ $("addRow").addEventListener("click", () => addItem());
         clearTimeout(timeout);
         if(phone){ bridgeStatus.textContent = "Print from the laptop that has the receipt printer."; return; }
         if(await blocked()){ bridgeStatus.style.color = "#a03a30"; bridgeStatus.textContent = "Chrome is blocking the printer. Click the small icon left of the web address, switch on the network permission for this site, then press Print again."; return; }
-        if(await isUp()){ bridgeStatus.style.color = "#a03a30"; bridgeStatus.textContent = "The connection to the printer broke. If the receipt did not come out, press Print again."; return; }
+        if(up !== true) parent.kiloOpen();
+        else if(await look()){ bridgeStatus.style.color = "#a03a30"; bridgeStatus.textContent = "The connection to the printer broke. If the receipt did not come out, press Print again."; return; }
+        else parent.kiloOpen();
         bridgeStatus.textContent = "Opening the receipt program… If Chrome asks, tick Always allow, then Open.";
-        again = await wakeProgram();
+        again = await waitProgram();
         if(again) return;
       }
       bridgeStatus.style.color = "#a03a30";
       bridgeStatus.textContent = err.name === "AbortError"
         ? "The printer did not answer. Check if the receipt came out before you print again."
         : err instanceof TypeError
-        ? "The receipt program did not open. Run Kilo Printer Setup once on this laptop, then press Print again. If Chrome asks, choose Open or Allow."
+        ? NOTOPEN
         : /no Windows printer found/i.test(err.message)
         ? "The receipt printer is on a different port on this laptop."
         : `Did not print: ${err.message}`;
@@ -1659,7 +1677,7 @@ $("addRow").addEventListener("click", () => addItem());
     }
   }
 
-  $("escposBtn").addEventListener("click", () => printEscPos());
+  $("escposBtn").addEventListener("click", goPrint);
 
 const drop=$("drop"), fileInput=$("fileInput"), status=$("status");
 drop.addEventListener("click", () => fileInput.click());
@@ -1890,7 +1908,7 @@ $("savedList").addEventListener("click", async e => {
   await flush(); show(open || print);
   if(!print) return;
   if(!typed()){ $("bridgeStatus").textContent = "Type the items first, then press Print."; const i = $("itemsBody").querySelector("input"); if(i) i.focus(); return; }
-  printEscPos();
+  goPrint();
 });
 $("newBtn").addEventListener("click", async () => { await flush(); clearForm(); status.textContent = ""; $("invNo").focus(); });
 document.addEventListener("input", e => { if(e.target.id === "find" || !current) return; clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = 0; keep(); }, 400); });
