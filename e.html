@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Tap to open your credit</title>
+<title>Tap to open your PDF</title>
 <meta name="application-name" content="kilo-credit-page">
-<meta property="og:title" content="Tap to open your credit">
-<meta property="og:description" content="Credit sale from Kilo Auto Spares Ltd (PDF)">
+<meta property="og:title" content="Tap to open your PDF">
+<meta property="og:description" content="From Kilo Auto Spares Ltd (PDF)">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://kilonzomutisya8-sys.github.io/kilo-auto-spares-inventory-management/icon-512.png">
 <meta property="og:image:type" content="image/png">
@@ -20,10 +20,10 @@
 <body>
 <img src="icon-192.png" alt="">
 <h1>Kilo Auto Spares Ltd</h1>
-<p id="t">Opening your credit…</p>
-<p><a id="a" hidden>Open your credit</a></p>
+<p id="t">Opening your PDF…</p>
+<p><a id="a" hidden>Open your PDF</a></p>
 <script>
-// Short address for credit links (…/e?number-code). Opens one credit sale PDF. It has no access to the app or its records.
+// Short address for credit and statement links (…/e?number-code). Opens one PDF. It has no access to the app or its records.
 const code=location.search.slice(1).split("&")[0];
 if(/^[A-Za-z0-9]+-[a-z0-9]{8,40}$/.test(code)){const u="https://gkllqrmjtisruabtubst.supabase.co/storage/v1/object/public/orders/CR-"+code+".pdf",a=document.getElementById("a");a.href=u;a.hidden=false;document.getElementById("t").textContent="If it doesn’t open by itself, tap the button.";location.replace(u)}
 else document.getElementById("t").textContent="This link is not complete. Please ask Kilo Auto Spares to send it again.";
